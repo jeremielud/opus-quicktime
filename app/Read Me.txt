@@ -1,0 +1,7 @@
+Opus for QuickTime and iTunes (Mac OS X 10.6, Intel)
+
+1. Open "Install Opus".
+2. Quit iTunes if it is running, then open it again.
+3. Drop your .opus files or folders on "Add to iTunes", in Applications.
+
+To remove everything, open "Uninstall".

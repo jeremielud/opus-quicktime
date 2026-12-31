@@ -1,0 +1,8 @@
+# Apple SDK: must never be published
+sdk/
+build/
+third_party/
+*.dmg
+*.pkg
+envoyer.sh
+NOTES.md
