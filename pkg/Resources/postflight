@@ -1,0 +1,3 @@
+#!/bin/sh
+chown -R root:admin "$3/Library/QuickTime/Xiph.component" "$3/Applications/Add to iTunes.app"
+exit 0

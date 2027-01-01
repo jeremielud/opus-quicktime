@@ -1,0 +1,10 @@
+Opus, Vorbis and FLAC for QuickTime and iTunes
+Mac OS X 10.2 to 10.6, PowerPC and Intel
+
+1. Open "Install Opus Vorbis FLAC".
+2. Restart the Mac.
+3. Drop your music files or folders on "Add to iTunes", in Applications.
+
+With iTunes 3, keep the original files where they are: the iTunes library only holds small links to them.
+
+To remove everything, open "Uninstall".

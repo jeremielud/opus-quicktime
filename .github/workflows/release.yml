@@ -1,0 +1,23 @@
+# Pushing a tag such as v0.2 publishes the disk image as a release.
+# The image is built and tested on Mac OS X (see build.sh), then stored on the "dist" branch.
+name: Release
+on:
+  push:
+    tags: ['v*']
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: dist
+          path: dist
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          (cd dist && sha256sum -c "Xiph-QuickTime-$V.dmg.sha256")
+          gh release create "$GITHUB_REF_NAME" "dist/Xiph-QuickTime-$V.dmg" --title "Opus, Vorbis and FLAC for QuickTime $V" --notes-file .github/release-notes.md

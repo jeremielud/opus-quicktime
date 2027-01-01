@@ -1,0 +1,4 @@
+#!/bin/sh
+# Removes version 0.1 (Opus only) and any previous copy.
+rm -rf "$3/Library/QuickTime/Opus.component" "$3/Library/QuickTime/Xiph.component" "$3/Applications/Add to iTunes.app"
+exit 0

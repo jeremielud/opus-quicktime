@@ -3,14 +3,14 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key><string>English</string>
-	<key>CFBundleExecutable</key><string>Opus</string>
-	<key>CFBundleIdentifier</key><string>io.github.jeremielud.opus-quicktime</string>
+	<key>CFBundleExecutable</key><string>Xiph</string>
+	<key>CFBundleIdentifier</key><string>io.github.jeremielud.xiph-quicktime</string>
 	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-	<key>CFBundleName</key><string>Opus</string>
+	<key>CFBundleName</key><string>Xiph</string>
 	<key>CFBundlePackageType</key><string>thng</string>
 	<key>CFBundleSignature</key><string>OpQT</string>
-	<key>CFBundleShortVersionString</key><string>0.1</string>
-	<key>CFBundleVersion</key><string>0.1</string>
-	<key>LSMinimumSystemVersion</key><string>10.6</string>
+	<key>CFBundleShortVersionString</key><string>0.2</string>
+	<key>CFBundleVersion</key><string>0.2</string>
+	<key>LSMinimumSystemVersion</key><string>10.2</string>
 </dict>
 </plist>

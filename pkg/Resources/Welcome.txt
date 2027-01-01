@@ -1,0 +1,4 @@
+This installs Opus, Vorbis and FLAC support for QuickTime and iTunes, and the "Add to iTunes" application.
+
+Mac OS X 10.2 to 10.4: restart the Mac after the installation, otherwise QuickTime will not see the new formats.
+Mac OS X 10.5 and 10.6: quitting iTunes and QuickTime Player and opening them again is enough.

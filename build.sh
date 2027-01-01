@@ -1,50 +1,41 @@
 #!/bin/bash
-# Run on Mac OS X 10.6 with Xcode. Builds build/Opus.component, then the disk image with the installer.
+# Build on Mac OS X 10.6. PPC_TOOLS: directory holding gcc-4.0 for PowerPC and the 10.4u SDK (Xcode 3.2 packages).
+# Result: build/Xiph-QuickTime-VERSION.dmg
 set -e
-cd "$(dirname "$0")"
-VER=0.1; OPUS=opus-1.3.1; R="$PWD"; B="$R/build"
-export MACOSX_DEPLOYMENT_TARGET=10.6
-[ -d third_party/$OPUS ] || { echo "Missing third_party/$OPUS (https://downloads.xiph.org/releases/opus/$OPUS.tar.gz)"; exit 1; }
-mkdir -p "$B"
-for A in i386 x86_64; do
-    D="$B/opus-$A"
-    if [ ! -f "$D/.libs/libopus.a" ]; then
-        mkdir -p "$D"
-        (cd "$D" && "../../third_party/$OPUS/configure" --host=$A-apple-darwin10 --disable-shared --disable-doc --disable-extra-programs \
-            CC="gcc -arch $A" CFLAGS="-O3 -fvisibility=hidden" && make -j4)
-    fi
-    gcc -arch $A -isysroot /Developer/SDKs/MacOSX10.6.sdk -mmacosx-version-min=10.6 -std=gnu99 -O2 -Wall -Wno-multichar -Wno-deprecated-declarations -fvisibility=hidden -I"third_party/$OPUS/include" \
-        -bundle -o "$B/module-$A" src/oggopus.c src/decoder.c src/importer.c "$D/.libs/libopus.a" \
-        -framework CoreServices -framework AudioUnit -framework AudioToolbox $([ $A = i386 ] && echo -framework QuickTime -framework Carbon)
+cd "$(dirname "$0")"; B=$PWD/build; T=${PPC_TOOLS:-$HOME/ppc}; mkdir -p "$B"
+SDK=$T/SDKs/MacOSX10.4u.sdk; V="-fvisibility=hidden -O3 -w"
+PPC="$T/usr/bin/gcc-4.0 -B$T/usr/libexec/gcc/powerpc-apple-darwin10/4.0.1/ -B$T/usr/bin/ -B$T/usr/libexec/gcc/darwin/ppc/ -arch ppc -mcpu=G3 -force_cpusubtype_ALL -isysroot $SDK -mmacosx-version-min=10.2"
+X86="$T/usr/bin/gcc-4.0 -B$T/usr/libexec/gcc/i686-apple-darwin10/4.0.1/ -B$T/usr/bin/ -arch i386 -isysroot $SDK -mmacosx-version-min=10.4"
+# gcc 4.0 crashes on PowerPC with -ffast-math: only the harmless parts of it are used there
+for A in ppc i386; do
+    [ $A = ppc ] && CC=$PPC D="-DWORDS_BIGENDIAN=1 -DCPU_IS_BIG_ENDIAN=1 -fno-math-errno -fno-trapping-math" || { CC=$X86; D="-DCPU_IS_BIG_ENDIAN=0 -ffast-math -fno-finite-math-only"; }
+    bash codecs.sh "$B/$A" "$CC $V -std=gnu99" "$D" 2>&1 | grep -vE 'mlong-branch' || true
+    $CC -std=gnu99 -O2 -Wall -Wno-multichar -fvisibility=hidden -bundle -static-libgcc -o "$B/module-$A" src/reader.c src/importer.c "$B/$A"/*.o \
+        -framework QuickTime -framework Carbon 2>&1 | grep -v mlong-branch || true
+    $CC -std=gnu99 -Os -Wall -Wno-multichar -static-libgcc -o "$B/app-$A" app/main.c -framework QuickTime -framework Carbon 2>&1 | grep -v mlong-branch || true
+    nm -u "$B/module-$A" | sort > "$B/undefined-$A"
 done
-C="$B/Opus.component/Contents"
-rm -rf "$B/Opus.component"; mkdir -p "$C/MacOS" "$C/Resources"
-lipo -create "$B/module-i386" "$B/module-x86_64" -output "$C/MacOS/Opus"
-strip -S -x "$C/MacOS/Opus"
+C="$B/Xiph.component/Contents"; rm -rf "$B/Xiph.component"; mkdir -p "$C/MacOS" "$C/Resources"
+lipo -create "$B/module-ppc" "$B/module-i386" -output "$C/MacOS/Xiph"
+/Developer/Tools/Rez -d SystemSevenOrLater=1 -useDF -isysroot "$SDK" -o "$C/Resources/Xiph.rsrc" src/xiph.r
 cp src/Info.plist "$C/"; printf 'thngOpQT' > "$C/PkgInfo"
-/Developer/Tools/Rez -d SystemSevenOrLater=1 -useDF -isysroot /Developer/SDKs/MacOSX10.6.sdk -o "$C/Resources/Opus.rsrc" src/opus.r
 
-# "Add to iTunes" application
-N="$B/Add to iTunes.app"; rm -rf "$N"
-osacompile -o "$N" app/add.applescript
-gcc -arch i386 -arch x86_64 -isysroot /Developer/SDKs/MacOSX10.6.sdk -mmacosx-version-min=10.5 -std=gnu99 -Os -Wall -Wno-multichar \
-    -o "$N/Contents/Resources/mark" app/mark.c -framework CoreServices
-strip -S -x "$N/Contents/Resources/mark"
-PB=/usr/libexec/PlistBuddy; I="$N/Contents/Info.plist"
-$PB -c "Delete :CFBundleDocumentTypes" "$I" 2>/dev/null || true
-for L in "Add :CFBundleIdentifier string io.github.jeremielud.add-to-itunes" "Add :CFBundleShortVersionString string $VER" \
-    "Add :CFBundleDocumentTypes array" "Add :CFBundleDocumentTypes:0 dict" "Add :CFBundleDocumentTypes:0:CFBundleTypeName string Opus Audio" \
-    "Add :CFBundleDocumentTypes:0:CFBundleTypeRole string Viewer" "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions array" \
-    "Add :CFBundleDocumentTypes:0:CFBundleTypeExtensions:0 string opus" \
-    "Add :CFBundleDocumentTypes:1 dict" "Add :CFBundleDocumentTypes:1:CFBundleTypeName string Folder" \
-    "Add :CFBundleDocumentTypes:1:CFBundleTypeRole string Viewer" "Add :CFBundleDocumentTypes:1:CFBundleTypeOSTypes array" \
-    "Add :CFBundleDocumentTypes:1:CFBundleTypeOSTypes:0 string fold"; do $PB -c "$L" "$I"; done
+# helper application
+N="$B/Add to iTunes.app"; rm -rf "$N"; mkdir -p "$N/Contents/MacOS" "$N/Contents/Resources"
+lipo -create "$B/app-ppc" "$B/app-i386" -output "$N/Contents/MacOS/Add to iTunes"; cp app/Info.plist "$N/Contents/"; printf APPLXiAd > "$N/Contents/PkgInfo"
+cp -R app/*.lproj "$N/Contents/Resources/"
+strip -S -x "$C/MacOS/Xiph" "$N/Contents/MacOS/Add to iTunes"
 
-# installer
-P="$B/root"; rm -rf "$P" "$B/dmg"; mkdir -p "$P/Library/QuickTime" "$P/Applications" "$B/dmg"
-cp -R "$B/Opus.component" "$P/Library/QuickTime/"
-cp -R "$N" "$P/Applications/"
-/Developer/usr/bin/packagemaker --root "$P" --id io.github.jeremielud.opus-quicktime --version $VER \
-    --title "Opus for QuickTime and iTunes" --target 10.5 --out "$B/dmg/Install Opus.pkg" --no-relocate
-cp "app/Read Me.txt" "$B/dmg/"; cp LICENSE "$B/dmg/License.txt"; cp uninstall.command "$B/dmg/Uninstall.command"
-hdiutil create -ov -volname "Opus for QuickTime" -srcfolder "$B/dmg" -format UDZO "$B/Opus-QuickTime-$VER.dmg"
+# installer: a bundle package written by hand, because flat packages need Mac OS X 10.5
+export COPYFILE_DISABLE=1 COPY_EXTENDED_ATTRIBUTES_DISABLE=1
+R="$B/root"; K="$B/dmg/Install Opus Vorbis FLAC.pkg/Contents"; rm -rf "$R" "$B/dmg"; mkdir -p "$R/Library/QuickTime" "$R/Applications" "$K/Resources/English.lproj"
+cp -R "$B/Xiph.component" "$R/Library/QuickTime/"; cp -R "$N" "$R/Applications/"; chmod -R u=rwX,go=rX "$R"; chmod 775 "$R" "$R/Applications" "$R/Library" "$R/Library/QuickTime"
+(cd "$R" && pax -w -x cpio .) | python pkg/rootown.py | gzip -9 > "$K/Archive.pax.gz"
+mkbom "$R" "$B/own.bom"; lsbom "$B/own.bom" | awk -F '\t' -v OFS='\t' '{ $3 = "0/80"; if ($1 == "." || $1 == "./Library") $2 = "41775"; print }' > "$B/own.txt"; mkbom -i "$B/own.txt" "$K/Archive.bom"
+sed "s/@SIZE@/$(du -sk "$R" | cut -f1)/" pkg/Info.plist > "$K/Info.plist"; printf 'pmkrpkg1' > "$K/PkgInfo"
+cp pkg/Resources/*flight "$K/Resources/"; cp pkg/Resources/Welcome.txt pkg/Description.plist "$K/Resources/English.lproj/"; cp LICENSE "$K/Resources/English.lproj/License.txt"
+
+# disk image, in a format that Mac OS X 10.2 can open
+V=$(sed -n 's/.*CFBundleShortVersionString<.key><string>\(.*\)<.string>.*/\1/p' src/Info.plist)
+cp "pkg/Read Me.txt" "$B/dmg/"; cp LICENSE "$B/dmg/License.txt"; cp pkg/uninstall.command "$B/dmg/Uninstall.command"; chmod 755 "$B/dmg/Uninstall.command"
+hdiutil create -ov -volname "Opus Vorbis FLAC" -srcfolder "$B/dmg" -fs HFS+ -layout SPUD -format UDZO "$B/Xiph-QuickTime-$V.dmg"
